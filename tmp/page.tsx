@@ -57,8 +57,8 @@ const CARS = [
     displacement: "427 CU IN", hp: "435 BHP", torque: "460 LB·FT",
     config: "V8 · BIG BLOCK", weight: "3,195 LBS", status: "OWNED",
     shape: "scan",
-    plyPath: null,              // ← drop corvette.ply here when scanned
-    glbPath: null,              // ← or corvette.glb from Blender
+    plyPath: null,
+    glbPath: "/models/corvette.glb",
     stats: { power: 92, torque: 88, handling: 74, rawness: 95, sound: 97 },
     desc: "Coke-bottle curves. Side-pipe snarl. Black as midnight.",
     episodes: ["S01·E03 — Cold Start Ritual","S01·E07 — Side Pipe Swap","S02·E01 — Dyno Day"],
@@ -92,22 +92,45 @@ const CARS = [
     episodes: ["S02·E06 — Caprice Cold Start","S02·E07 — Full Size Fury"],
   },
 
-  // ── 383 SMALL BLOCK STROKER ENGINE ────────────────────────────────────────
+
+  // ── 1971 CHEVROLET CAMARO ─────────────────────────────────────────────────
   {
-    id: 3, key: "sbc",
-    make: "CHEVROLET", model: "383 STROKER", year: "SBC", nickname: "THE HEART",
-    displacement: "383 CU IN", hp: "~430 BHP", torque: "450 LB·FT",
-    config: "SMALL BLOCK · STROKER", weight: "575 LBS", status: "BUILT",
-    shape: "engine", // uses engine cfg for camera framing
-    plyPath: null,
-    glbPath: "/models/engine-block.glb",
-    stats: { power: 88, torque: 94, rawness: 99, sound: 98 },
-    desc: "350 block bored .030 over. 400 crank. Eagle rods.",
-    episodes: ["S02·E02 — Build Start","S02·E05 — First Fire","S02·E08 — Dyno Pull"],
+    id: 5, key: "camaro",
+    make: "CHEVROLET", model: "CAMARO", year: "1971", nickname: "THE MUSCLE",
+    displacement: "396 CU IN", hp: "375 BHP", torque: "415 LB·FT",
+    config: "V8 · BIG BLOCK", weight: "3,675 LBS", status: "OWNED",
+    shape: "scan", plyPath: null, glbPath: "/models/camaro.glb",
+    stats: { power: 88, torque: 86, handling: 70, rawness: 93, sound: 95 },
+    desc: "Second gen muscle. Wide stance, big block thunder.",
+    episodes: ["S03·E01 — Camaro Cold Start","S03·E02 — Big Block Pull"],
+  },
+
+  // ── 1968 FORD MUSTANG ─────────────────────────────────────────────────────
+  {
+    id: 6, key: "mustang",
+    make: "FORD", model: "MUSTANG", year: "1968", nickname: "THE PONY",
+    displacement: "390 CU IN", hp: "325 BHP", torque: "427 LB·FT",
+    config: "V8 · FE BIG BLOCK", weight: "3,125 LBS", status: "OWNED",
+    shape: "scan", plyPath: null, glbPath: "/models/mustang.glb",
+    stats: { power: 82, torque: 84, handling: 72, rawness: 88, sound: 91 },
+    desc: "Fastback legend. The car that started the pony wars.",
+    episodes: ["S03·E03 — Mustang Revival","S03·E04 — Pony vs Muscle"],
+  },
+
+  // ── 2023 CHEVROLET CORVETTE C9 ────────────────────────────────────────────
+  {
+    id: 7, key: "c9",
+    make: "CHEVROLET", model: "CORVETTE C9", year: "2023", nickname: "THE FUTURE",
+    displacement: "6.2L CU IN", hp: "670 BHP", torque: "460 LB·FT",
+    config: "V8 · LT6 FLAT-PLANE", weight: "3,366 LBS", status: "OWNED",
+    shape: "scan", plyPath: null, glbPath: "/models/c9.glb",
+    stats: { power: 98, torque: 92, handling: 97, rawness: 85, sound: 96 },
+    desc: "Mid-engine revolution. America's supercar goes European.",
+    episodes: ["S03·E05 — C9 Reveal","S03·E06 — Track Day"],
   },
 
   // ── ADD MORE CARS BELOW — copy the TEMPLATE above ─────────────────────────
-  // { id: 5, key: "...", ... }
+  // { id: 8, key: "...", ... }
 ];
 
 const PANELS = ["STATS", "SPECS", "HISTORY", "EPISODES"];
@@ -269,11 +292,13 @@ function buildSceneForCar(car){
             sceneCache[car.id].scene.add(model);
             sceneCache[car.id].mesh = model;
           }
-        }, null, ()=>{}); // on error keep procedural placeholder
+        }, null, (err)=>{ console.error('[WSM] GLB load FAILED:', absoluteUrl, err); }); // on error keep procedural placeholder
 
       } else {
         // ── GLB/GLTF LOADER ──
+        console.log('[WSM] Loading GLB:', absoluteUrl);
         new GLTFLoader().load(absoluteUrl,(gltf)=>{
+          console.log('[WSM] GLB loaded OK:', absoluteUrl);
           const model = gltf.scene;
           positionModel(model, cfg);
           model.traverse(c=>{
@@ -291,7 +316,7 @@ function buildSceneForCar(car){
             sceneCache[car.id].scene.add(model);
             sceneCache[car.id].mesh = model;
           }
-        }, null, ()=>{});
+        }, null, (err)=>{ console.error('[WSM] GLB load FAILED:', absoluteUrl, err); });
       }
     }
   }
@@ -329,6 +354,10 @@ function Car3DViewer({car}){
   // Create renderer ONCE on mount — also triggers client-side preload of all scenes
   useEffect(()=>{
     const el=mountRef.current;if(!el)return;
+    // Clear cache — SSR may have populated it without window/GLB loading
+    // Reset so GLB loads properly on client
+    Object.keys(sceneCache).forEach(k=>delete sceneCache[k]);
+    Object.keys(gltfCache).forEach(k=>delete gltfCache[k]);
     // Preload all scenes now (client-side only — safe, window exists here)
     CARS.forEach(car=>buildSceneForCar(car));
     const W=el.clientWidth||800,H=el.clientHeight||500;
@@ -359,7 +388,7 @@ function Car3DViewer({car}){
       entry.camera.updateProjectionMatrix();
       renderer.setSize(W,H);
       // Re-apply cfg lookAt after aspect update (camera may have drifted)
-      const cfg=SHAPE_CFG[car.shape]||SHAPE_CFG.corvette;
+      const cfg=SHAPE_CFG[car.key]||SHAPE_CFG[car.shape]||SHAPE_CFG.scan;
       entry.camera.position.set(0,cfg.camY,cfg.camZ);
       entry.camera.lookAt(0,cfg.lookY,0);
     }
@@ -484,6 +513,50 @@ function StatRow({label,val,delay}){
   );
 }
 
+// ─── QR CODE COMPONENT ────────────────────────────────────────────────────────
+function QRCode({ url, size = 120 }){
+  const canvasRef = useRef(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(()=>{
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
+    script.onload = ()=>{
+      try{
+        const qr = window.qrcode(0, "M");
+        qr.addData(url);
+        qr.make();
+        const canvas = canvasRef.current;
+        if(!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const count = qr.getModuleCount();
+        const cell  = size / count;
+        canvas.width  = size;
+        canvas.height = size;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#080808";
+        for(let r=0;r<count;r++)
+          for(let c=0;c<count;c++)
+            if(qr.isDark(r,c)) ctx.fillRect(c*cell, r*cell, cell, cell);
+        setReady(true);
+      } catch(e){}
+    };
+    document.head.appendChild(script);
+    return ()=>{ try{ document.head.removeChild(script); }catch(e){} };
+  }, [url, size]);
+
+  return(
+    <div style={{padding:6, background:"#fff", borderRadius:4}}>
+      <canvas ref={canvasRef}
+        style={{display:"block", width:size, height:size,
+          imageRendering:"pixelated", borderRadius:2,
+          opacity:ready?1:0, transition:"opacity 0.4s"}}
+      />
+    </div>
+  );
+}
+
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function WhiteStripeMadness(){
   const [carIdx,    setCarIdx]    = useState(0);
@@ -551,6 +624,12 @@ export default function WhiteStripeMadness(){
     clearTimeout(autoTimer.current);
     scheduleNext();
   };
+
+  // QR overlay — shows scannable link to mobile app
+  const [showQR, setShowQR] = useState(true);
+  const qrUrl = typeof window !== "undefined"
+    ? window.location.origin + "/mobile"
+    : "https://wsm.vercel.app/mobile";
 
   return(
     <div style={{width:"100vw",height:"100vh",overflow:"hidden",background:"#080808",color:B.white,fontFamily:"'Barlow Condensed',sans-serif",position:"relative",userSelect:"none"}}>
@@ -790,6 +869,47 @@ export default function WhiteStripeMadness(){
           })}
         </div>
       </div>
+
+      {/* ── QR OVERLAY ── */}
+      {showQR && (
+        <div style={{
+          position:"absolute", bottom:90, right:20, zIndex:50,
+          display:"flex", flexDirection:"column", alignItems:"center", gap:6,
+        }}>
+          <div style={{
+            background:"rgba(8,8,8,0.92)",
+            border:`1px solid rgba(204,24,0,0.4)`,
+            borderRadius:6, padding:14,
+            display:"flex", flexDirection:"column", alignItems:"center", gap:10,
+            backdropFilter:"blur(8px)",
+            boxShadow:`0 0 24px rgba(204,24,0,0.2)`,
+          }}>
+            {/* Stripe */}
+            <div style={{display:"flex",width:"100%",height:3,borderRadius:1}}>
+              <div style={{flex:1,background:B.red}}/><div style={{flex:1,background:B.white}}/><div style={{flex:1,background:B.red}}/>
+            </div>
+            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:9,letterSpacing:"0.3em",fontWeight:800,color:"rgba(255,255,255,0.45)",textTransform:"uppercase"}}>
+              SKENUJ A POZRI SI TO
+            </div>
+            {/* QR code canvas */}
+            <QRCode url={qrUrl} size={120}/>
+            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,letterSpacing:"0.15em",fontWeight:900,color:B.red,textTransform:"uppercase"}}>
+              @whitestripesmadness
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:6}}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2" strokeLinecap="round">
+                <rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="rgba(255,255,255,0.35)" stroke="none"/>
+              </svg>
+              <span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:9,letterSpacing:"0.15em",color:"rgba(255,255,255,0.25)",fontWeight:700}}>INSTAGRAM · YOUTUBE</span>
+            </div>
+          </div>
+          <button onClick={()=>setShowQR(false)} style={{
+            background:"none",border:"none",cursor:"pointer",
+            fontFamily:"'Barlow Condensed',sans-serif",
+            fontSize:8,letterSpacing:"0.2em",color:"rgba(255,255,255,0.15)",fontWeight:700,
+          }}>SKRYŤ ×</button>
+        </div>
+      )}
 
       {/* Corner decorations */}
       <div style={{position:"absolute",top:0,right:0,zIndex:2,pointerEvents:"none"}}>

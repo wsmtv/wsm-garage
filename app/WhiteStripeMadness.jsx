@@ -359,7 +359,7 @@ function Car3DViewer({car}){
       entry.camera.updateProjectionMatrix();
       renderer.setSize(W,H);
       // Re-apply cfg lookAt after aspect update (camera may have drifted)
-      const cfg=SHAPE_CFG[car.shape]||SHAPE_CFG.corvette;
+      const cfg=SHAPE_CFG[car.key]||SHAPE_CFG[car.shape]||SHAPE_CFG.scan;
       entry.camera.position.set(0,cfg.camY,cfg.camZ);
       entry.camera.lookAt(0,cfg.lookY,0);
     }
