@@ -602,8 +602,7 @@ export default function WhiteStripeMadnessMobile(){
     if(Math.abs(dx) < 60) return;
     if(dx < 0) {
       const next = (carIdx + 1) % CARS.length;
-      if(carIdx === CARS.length - 1) setShowFollow(true);
-      else goTo(next);
+      goTo(next); // wraps to first car — Follow opens only via FOLLOW button
     } else {
       goTo((carIdx - 1 + CARS.length) % CARS.length);
     }
@@ -915,45 +914,40 @@ export default function WhiteStripeMadnessMobile(){
       <div style={{ flexShrink:0, background:"rgba(0,0,0,0.8)",
         borderTop:`1px solid ${B.dim}`, paddingBottom:"env(safe-area-inset-bottom,0px)" }}>
 
-        <div style={{ display:"flex", alignItems:"stretch", height:58 }}>
-          {/* Prev */}
+        <div style={{ display:"flex", alignItems:"stretch", height:76, gap:6, padding:"6px 8px" }}>
+          {/* Prev — big button */}
           <button onClick={()=>goTo((carIdx-1+CARS.length)%CARS.length)}
-            style={{ background:"none", border:"none", cursor:"pointer",
-              padding:"0 18px", color:"rgba(255,255,255,0.35)", fontSize:22 }}>‹</button>
+            style={{ flex:"0 0 76px", background:"rgba(255,255,255,0.07)",
+              border:"1px solid rgba(255,255,255,0.12)", borderRadius:6, cursor:"pointer",
+              color:B.white, fontSize:40, lineHeight:1, fontWeight:700,
+              display:"flex", alignItems:"center", justifyContent:"center" }}>‹</button>
 
-          {/* Car selector dots */}
-          <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center", gap:10 }}>
+          {/* Car selector — each segment is a big tap target */}
+          <div style={{ flex:1, display:"flex", alignItems:"stretch", gap:2 }}>
             {CARS.map((c,i)=>{
               const active = i === carIdx;
               return(
                 <button key={c.id} onClick={()=>goTo(i)} style={{
-                  background:"none", border:"none", cursor:"pointer", padding:4,
+                  flex:1, background:"none", border:"none", cursor:"pointer", padding:0,
+                  display:"flex", alignItems:"center", justifyContent:"center",
                 }}>
                   <div style={{
-                    width: active ? 28 : 7, height:7,
-                    background: active ? B.red : "rgba(255,255,255,0.2)",
-                    borderRadius:4, transition:"all 0.3s",
-                    boxShadow: active ? `0 0 8px ${B.red}` : "none",
+                    width: active ? 20 : 10, height: active ? 12 : 10,
+                    background: active ? B.red : "rgba(255,255,255,0.3)",
+                    borderRadius:6, transition:"all 0.25s",
+                    boxShadow: active ? `0 0 10px ${B.red}` : "none",
                   }}/>
                 </button>
               );
             })}
-            {/* Follow dot */}
-            <button onClick={()=>setShowFollow(true)} style={{
-              background:"none", border:"none", cursor:"pointer", padding:4 }}>
-              <div style={{
-                width:7, height:7, borderRadius:"50%",
-                border:`1.5px solid ${B.red}`, opacity:0.6,
-              }}/>
-            </button>
           </div>
 
-          {/* Next */}
-          <button onClick={()=>{
-            if(carIdx === CARS.length-1) setShowFollow(true);
-            else goTo(carIdx+1);
-          }} style={{ background:"none", border:"none", cursor:"pointer",
-            padding:"0 18px", color:"rgba(255,255,255,0.35)", fontSize:22 }}>›</button>
+          {/* Next — big button, wraps around (never opens Follow screen) */}
+          <button onClick={()=>goTo((carIdx+1)%CARS.length)}
+            style={{ flex:"0 0 76px", background:"rgba(255,255,255,0.07)",
+              border:"1px solid rgba(255,255,255,0.12)", borderRadius:6, cursor:"pointer",
+              color:B.white, fontSize:40, lineHeight:1, fontWeight:700,
+              display:"flex", alignItems:"center", justifyContent:"center" }}>›</button>
         </div>
       </div>
     </div>
